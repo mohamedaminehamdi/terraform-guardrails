@@ -25,3 +25,28 @@ setting has to be explicit (`storage_encrypted`, `encrypted`, EKS
 `public_access_cidrs`), "unknown" fails. Where the value cannot be judged at plan
 time (a policy document built from an apply-time ARN), the resource is skipped.
 
+## Rule catalog
+
+| ID | Severity | Resources | Rule |
+| --- | --- | --- | --- |
+| `S3_001` | HIGH | `aws_s3_bucket`, `aws_s3_bucket_acl` | No public canned ACL (`public-read`, `public-read-write`, `authenticated-read`) and no grants to AllUsers/AuthenticatedUsers. |
+| `S3_002` | HIGH | `aws_s3_bucket`, `aws_s3_bucket_public_access_block` | Every bucket has a public access block, with all four flags `true`. |
+| `S3_003` | MEDIUM | `aws_s3_bucket` | Every bucket declares default server-side encryption (`aws_s3_bucket_server_side_encryption_configuration` or the legacy inline block). |
+| `IAM_001` | CRITICAL | `aws_iam_policy`, `aws_iam_{role,user,group}_policy`, `aws_iam_role.inline_policy` | No `Allow` statement with `Action: "*"`. |
+| `IAM_002` | MEDIUM | same | No `Allow` statement with `Resource: "*"`. |
+| `IAM_003` | CRITICAL | same | No `iam:PassRole` (or a wildcard covering it, such as `iam:*`) on `Resource: "*"`. |
+| `NET_001` | HIGH | `aws_security_group`, `aws_security_group_rule`, `aws_vpc_security_group_ingress_rule` | No ingress from `0.0.0.0/0` or `::/0` to TCP 22 (SSH) or 3389 (RDP), including port ranges that cover them. |
+| `NET_002` | CRITICAL | same | No ingress from `0.0.0.0/0` or `::/0` on all protocols (`-1`) or the full port range. |
+| `RDS_001` | HIGH | `aws_db_instance`, `aws_rds_cluster` | `storage_encrypted = true`. |
+| `RDS_002` | CRITICAL | `aws_db_instance`, `aws_rds_cluster_instance` | `publicly_accessible` is not `true`. |
+| `RDS_003` | MEDIUM | `aws_db_instance`, `aws_rds_cluster` | `deletion_protection = true` when the `Environment` tag is `prod` or `production`. |
+| `EBS_001` | HIGH | `aws_ebs_volume`, `aws_instance` block devices, `aws_launch_template` | Volumes are encrypted. |
+| `EKS_001` | HIGH | `aws_eks_cluster` | A public API endpoint must set `public_access_cidrs`, without `0.0.0.0/0`. |
+| `TAG_001` | LOW | any resource with `tags_all` | `Owner`, `Environment` and `CostCenter` are present and non-empty, `default_tags` included. |
+
+All findings are `deny`. Expired or malformed exceptions are reported as `warn`.
+
+## Quickstart
+
+### Locally
+
