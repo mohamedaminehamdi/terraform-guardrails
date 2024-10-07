@@ -50,3 +50,28 @@ All findings are `deny`. Expired or malformed exceptions are reported as `warn`.
 
 ### Locally
 
+Requires [OPA](https://www.openpolicyagent.org/docs/latest/#running-opa) 0.70 and
+[conftest](https://www.conftest.dev/install/) 0.56 (or Docker, see below).
+
+```sh
+cd path/to/your/stack
+terraform plan -out=tfplan.binary
+terraform show -json tfplan.binary > tfplan.json
+
+conftest test tfplan.json \
+  --policy path/to/terraform-guardrails/policy \
+  --data guardrails-exceptions.json   # optional
+```
+
+Try it on the bundled examples:
+
+```sh
+make all            # opa fmt/check/test, then conftest on both fixtures
+make DOCKER=1 all   # same, using the pinned openpolicyagent/* images
+```
+
+### GitHub Action
+
+The action plans the given directory, runs conftest and writes a findings table
+to the job summary. Configure AWS credentials first, since `terraform plan` needs them.
+
