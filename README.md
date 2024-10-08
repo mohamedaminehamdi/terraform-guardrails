@@ -75,3 +75,32 @@ make DOCKER=1 all   # same, using the pinned openpolicyagent/* images
 The action plans the given directory, runs conftest and writes a findings table
 to the job summary. Configure AWS credentials first, since `terraform plan` needs them.
 
+```yaml
+jobs:
+  guardrails:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::123456789012:role/terraform-plan
+          aws-region: eu-west-1
+      - uses: mohamedaminehamdi/terraform-guardrails@v0.1.0
+        with:
+          working-directory: infra/prod
+          exceptions: infra/guardrails-exceptions.json
+```
+
+| Input | Default | Description |
+| --- | --- | --- |
+| `working-directory` | `.` | Terraform root module to init and plan. |
+| `plan-json` | | Test an existing `terraform show -json` file instead of planning. |
+| `exceptions` | | Exceptions file, relative to the workspace. |
+| `policy` | bundled `policy/` | Use your own policy directory instead. |
+| `fail-on-warn` | `false` | Also fail on expired or malformed exceptions. |
+| `terraform-version` | `1.9.8` | Terraform to install when planning. |
+| `conftest-version` | `0.56.0` | conftest to install (checksum-verified). |
+
