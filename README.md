@@ -104,3 +104,24 @@ jobs:
 | `terraform-version` | `1.9.8` | Terraform to install when planning. |
 | `conftest-version` | `0.56.0` | conftest to install (checksum-verified). |
 
+Outputs: `result` (`pass` or `fail`) and `plan-json`. Linux runners only.
+
+## Exceptions
+
+Some findings are correct and still acceptable, for example `Resource: "*"` on
+`ec2:Describe*`, which has no resource-level permissions. Waive them in a JSON
+file passed with `--data` (or the `exceptions` input):
+
+```json
+{
+  "exceptions": [
+    {
+      "rule": "IAM_002",
+      "address": "aws_iam_role_policy.ci_describe",
+      "reason": "ec2:DescribeInstances has no resource-level permissions.",
+      "expires": "2025-03-31"
+    }
+  ]
+}
+```
+
