@@ -125,3 +125,29 @@ file passed with `--data` (or the `exceptions` input):
 }
 ```
 
+- `rule` and `address` must match the finding exactly. The address is the one in
+  the message, including module path and instance key
+  (`module.app.aws_iam_role_policy.ci["eu"]`).
+- `reason` is required, so every waiver explains itself in code review.
+- `expires` (`YYYY-MM-DD`) is required. The waiver holds through the end of that
+  day in UTC. After that the finding fails again and a warning names the expired
+  exception, so waivers cannot quietly become permanent.
+- An entry missing any field waives nothing and produces a warning.
+
+Keep the file next to the stacks it covers and protect it with CODEOWNERS, so a
+waiver gets the same review as the change it unblocks. The example file in
+`examples/exceptions.json` uses a long expiry so the fixtures stay green; real
+waivers should be measured in weeks.
+
+## Writing a new rule
+
+Rule packages live under `package rules.<name>` and add objects to a `findings`
+set. `policy/main.rego` collects every `data.rules.*.findings`, applies
+exceptions and formats the deny message, so rules never deal with either.
+
+```rego
+# policy/rules/kms.rego
+package rules.kms
+
+import rego.v1
+
