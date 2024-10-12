@@ -177,3 +177,28 @@ findings contains {
 Policies use Rego v0 syntax with `import rego.v1`, so they run on OPA 0.6x/0.70
 and are ready for OPA 1.0.
 
+## Layout
+
+```
+policy/
+  main.rego              # conftest entry point: findings -> deny/warn, exceptions
+  lib/terraform.rego     # plan helpers (resources, tags, references)
+  rules/*.rego           # one package per area, each with *_test.rego
+examples/
+  compliant/             # passes (with examples/exceptions.json)
+  noncompliant/          # fails on every rule
+  exceptions.json
+action.yml               # composite GitHub Action
+```
+
+## Roadmap
+
+- Report stale exceptions that no longer match any finding.
+- Severity threshold, so `LOW` findings can warn instead of block.
+- Option to gate only resources the plan changes, leaving `no-op` legacy alone.
+- SARIF output for GitHub code scanning.
+- More coverage: CloudTrail, KMS rotation, OpenSearch, ElastiCache, account-level S3 public access block.
+
+## License
+
+[MIT](LICENSE)
