@@ -151,3 +151,54 @@ package rules.kms
 
 import rego.v1
 
+import data.lib.terraform as tf
+
+findings contains {
+	"id": "KMS_001",
+	"severity": "MEDIUM",
+	"address": rc.address,
+	"msg": "automatic key rotation is disabled",
+	"fix": "set enable_key_rotation = true",
+} if {
+	some rc in tf.resources("aws_kms_key")
+	not rc.change.after.enable_key_rotation == true
+}
+```
+
+1. Use `tf.resources(type)`, which skips data sources and deletes. `policy/lib/terraform.rego`
+   also has helpers for effective tags, prod detection and resolving references
+   between resources (`tf.refers_to`).
+2. Add `policy/rules/<name>_test.rego` with at least one passing and one failing
+   case. `data.lib.mock` builds minimal plan inputs.
+3. Trigger it in `examples/noncompliant/main.tf`, run `make fixtures` to
+   regenerate the plan JSON (no AWS account needed), and add the ID to `RULES` in
+   the `Makefile` and to the catalog above.
+
+Policies use Rego v0 syntax with `import rego.v1`, so they run on OPA 0.6x/0.70
+and are ready for OPA 1.0.
+
+## Layout
+
+```
+policy/
+  main.rego              # conftest entry point: findings -> deny/warn, exceptions
+  lib/terraform.rego     # plan helpers (resources, tags, references)
+  rules/*.rego           # one package per area, each with *_test.rego
+examples/
+  compliant/             # passes (with examples/exceptions.json)
+  noncompliant/          # fails on every rule
+  exceptions.json
+action.yml               # composite GitHub Action
+```
+
+## Roadmap
+
+- Report stale exceptions that no longer match any finding.
+- Severity threshold, so `LOW` findings can warn instead of block.
+- Option to gate only resources the plan changes, leaving `no-op` legacy alone.
+- SARIF output for GitHub code scanning.
+- More coverage: CloudTrail, KMS rotation, OpenSearch, ElastiCache, account-level S3 public access block.
+
+## License
+
+[MIT](LICENSE)
