@@ -47,3 +47,20 @@ conftest:
 	done; \
 	echo "ok: $(BAD) fails on all $(words $(RULES)) rules"
 
+# Regenerate the plan fixtures offline: the example providers skip credential
+# checks, so dummy keys are enough. The timestamp is dropped and
+# relevant_attributes (emitted in random order) sorted to keep diffs clean.
+fixtures: export FIXTURE_FILTER := del(.timestamp) | if .relevant_attributes then .relevant_attributes |= sort_by(.resource, .attribute) else . end
+fixtures:
+	@for dir in examples/compliant examples/noncompliant; do \
+		echo "planning $$dir"; \
+		( cd $$dir && \
+		  export AWS_ACCESS_KEY_ID=mock AWS_SECRET_ACCESS_KEY=mock && \
+		  $(TERRAFORM) init -input=false -backend=false >/dev/null && \
+		  $(TERRAFORM) plan -input=false -refresh=false -out=tfplan.binary >/dev/null && \
+		  $(TERRAFORM) show -json tfplan.binary | jq "$$FIXTURE_FILTER" > tfplan.json && \
+		  rm -f tfplan.binary ) || exit 1; \
+	done
+
+clean:
+	rm -rf examples/*/.terraform examples/*/.terraform.lock.hcl examples/*/tfplan.binary
