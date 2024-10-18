@@ -35,3 +35,22 @@ inputs:
     required: false
     default: "0.56.0"
 
+outputs:
+  result:
+    description: '"pass" or "fail".'
+    value: ${{ steps.guardrails.outputs.result }}
+  plan-json:
+    description: Path of the plan JSON that was tested.
+    value: ${{ steps.guardrails.outputs.plan-json }}
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Terraform
+      if: inputs.plan-json == ''
+      uses: hashicorp/setup-terraform@v3
+      with:
+        terraform_version: ${{ inputs.terraform-version }}
+        # The wrapper decorates stdout, which corrupts `terraform show -json`.
+        terraform_wrapper: false
+
