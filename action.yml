@@ -1,0 +1,56 @@
+name: terraform-guardrails
+description: Gate Terraform plans with OPA/Rego guardrails for S3, IAM, network, RDS, EBS/EKS and tagging, via conftest.
+author: Mohamed Amine Hamdi
+branding:
+  icon: shield
+  color: blue
+
+inputs:
+  working-directory:
+    description: Terraform root module to init and plan. Ignored when plan-json is set.
+    required: false
+    default: "."
+  plan-json:
+    description: Existing `terraform show -json` output to test (relative to the workspace). Skips init/plan.
+    required: false
+    default: ""
+  exceptions:
+    description: Exceptions JSON file (relative to the workspace). See the README for the format.
+    required: false
+    default: ""
+  policy:
+    description: Policy directory. Defaults to the policies shipped with this action.
+    required: false
+    default: ""
+  fail-on-warn:
+    description: Also fail on warnings (expired or malformed exceptions).
+    required: false
+    default: "false"
+  terraform-version:
+    description: Terraform version to install when planning.
+    required: false
+    default: "1.9.8"
+  conftest-version:
+    description: conftest version to install.
+    required: false
+    default: "0.56.0"
+
+outputs:
+  result:
+    description: '"pass" or "fail".'
+    value: ${{ steps.guardrails.outputs.result }}
+  plan-json:
+    description: Path of the plan JSON that was tested.
+    value: ${{ steps.guardrails.outputs.plan-json }}
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Terraform
+      if: inputs.plan-json == ''
+      uses: hashicorp/setup-terraform@v3
+      with:
+        terraform_version: ${{ inputs.terraform-version }}
+        # The wrapper decorates stdout, which corrupts `terraform show -json`.
+        terraform_wrapper: false
+
