@@ -83,3 +83,16 @@ runs:
         tar -xzf "$asset" conftest
         echo "$dir" >> "$GITHUB_PATH"
 
+    - name: Run guardrails
+      id: guardrails
+      shell: bash
+      env:
+        PLAN_JSON: ${{ inputs.plan-json }}
+        POLICY: ${{ inputs.policy }}
+        EXCEPTIONS: ${{ inputs.exceptions }}
+        FAIL_ON_WARN: ${{ inputs.fail-on-warn }}
+      run: |
+        set -uo pipefail
+        plan="${PLAN_JSON:-$RUNNER_TEMP/tfplan.json}"
+        results="$RUNNER_TEMP/guardrails.json"
+
