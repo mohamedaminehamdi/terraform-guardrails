@@ -96,3 +96,22 @@ runs:
         plan="${PLAN_JSON:-$RUNNER_TEMP/tfplan.json}"
         results="$RUNNER_TEMP/guardrails.json"
 
+        args=(test "$plan" --policy "${POLICY:-$GITHUB_ACTION_PATH/policy}" --output json --no-color)
+        if [[ -n "$EXCEPTIONS" ]]; then args+=(--data "$EXCEPTIONS"); fi
+        if [[ "$FAIL_ON_WARN" == "true" ]]; then args+=(--fail-on-warn); fi
+
+        conftest "${args[@]}" > "$results"
+        status=$?
+        if ! jq -e 'type == "array"' "$results" > /dev/null 2>&1; then
+          cat "$results"
+          echo "::error::conftest did not produce results (exit $status)"
+          exit 1
+        fi
+
+        # Log in conftest's usual text form.
+        jq -r '.[] | ((.warnings // [])[] | "WARN - \(.msg)"), ((.failures // [])[] | "FAIL - \(.msg)")' "$results"
+
+        failures=$(jq '[.[] | .failures // [] | length] | add // 0' "$results")
+        warnings=$(jq '[.[] | .warnings // [] | length] | add // 0' "$results")
+        if (( status == 0 )); then result=pass; else result=fail; fi
+
