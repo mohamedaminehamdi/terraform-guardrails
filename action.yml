@@ -115,3 +115,27 @@ runs:
         warnings=$(jq '[.[] | .warnings // [] | length] | add // 0' "$results")
         if (( status == 0 )); then result=pass; else result=fail; fi
 
+        {
+          echo "### terraform-guardrails: ${result}"
+          echo
+          echo "**${failures}** violation(s) and **${warnings}** warning(s) in \`${plan}\`."
+          if (( failures > 0 )); then
+            echo
+            echo "| Rule | Severity | Resource | Finding |"
+            echo "| --- | --- | --- | --- |"
+            # Messages look like "[ID/SEVERITY] address: text. Fix: ...".
+            jq -r '.[] | .failures // [] | .[].msg
+              | (capture("^\\[(?<id>[^/]+)/(?<sev>[^\\]]+)\\] (?<addr>[^ ]+): (?<text>.*)$") // {id: "", sev: "", addr: "", text: .})
+              | "| \(.id) | \(.sev) | `\(.addr)` | \(.text | gsub("\\|"; "\\|")) |"' "$results"
+          fi
+          if (( warnings > 0 )); then
+            echo
+            echo "**Warnings**"
+            echo
+            jq -r '.[] | .warnings // [] | .[] | "- \(.msg)"' "$results"
+          fi
+        } >> "$GITHUB_STEP_SUMMARY"
+
+        echo "result=$result" >> "$GITHUB_OUTPUT"
+        echo "plan-json=$plan" >> "$GITHUB_OUTPUT"
+        exit "$status"
