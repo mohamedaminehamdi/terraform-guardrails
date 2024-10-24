@@ -19,3 +19,21 @@ jobs:
         with:
           version: 0.70.0
 
+      - name: opa fmt
+        run: opa fmt --diff --fail policy/
+
+      - name: opa check
+        run: opa check --strict policy/
+
+      - name: opa test
+        run: opa test -v policy/
+
+      - name: conftest against fixtures (good passes, bad fails on every rule)
+        run: make conftest DOCKER=1
+
+  action:
+    name: Action smoke test
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
