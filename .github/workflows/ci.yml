@@ -37,3 +37,22 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Compliant plan passes
+        uses: ./
+        with:
+          plan-json: examples/compliant/tfplan.json
+          exceptions: examples/exceptions.json
+
+      - name: Non-compliant plan is blocked
+        id: bad
+        continue-on-error: true
+        uses: ./
+        with:
+          plan-json: examples/noncompliant/tfplan.json
+          exceptions: examples/exceptions.json
+
+      - name: Assert the non-compliant plan failed
+        if: steps.bad.outcome != 'failure'
+        run: |
+          echo "::error::expected the non-compliant plan to fail, got ${{ steps.bad.outcome }}"
+          exit 1
