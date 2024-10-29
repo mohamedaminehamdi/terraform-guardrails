@@ -1,0 +1,14 @@
+# Terraform
+.terraform/
+.terraform.lock.hcl
+*.tfstate
+*.tfstate.*
+tfplan.binary
+*.tfplan
+plan.out
+crash.log
+
+# Editors / OS
+.idea/
+.vscode/
+.DS_Store

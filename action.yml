@@ -1,0 +1,141 @@
+name: terraform-guardrails
+description: Gate Terraform plans with OPA/Rego guardrails for S3, IAM, network, RDS, EBS/EKS and tagging, via conftest.
+author: Mohamed Amine Hamdi
+branding:
+  icon: shield
+  color: blue
+
+inputs:
+  working-directory:
+    description: Terraform root module to init and plan. Ignored when plan-json is set.
+    required: false
+    default: "."
+  plan-json:
+    description: Existing `terraform show -json` output to test (relative to the workspace). Skips init/plan.
+    required: false
+    default: ""
+  exceptions:
+    description: Exceptions JSON file (relative to the workspace). See the README for the format.
+    required: false
+    default: ""
+  policy:
+    description: Policy directory. Defaults to the policies shipped with this action.
+    required: false
+    default: ""
+  fail-on-warn:
+    description: Also fail on warnings (expired or malformed exceptions).
+    required: false
+    default: "false"
+  terraform-version:
+    description: Terraform version to install when planning.
+    required: false
+    default: "1.9.8"
+  conftest-version:
+    description: conftest version to install.
+    required: false
+    default: "0.56.0"
+
+outputs:
+  result:
+    description: '"pass" or "fail".'
+    value: ${{ steps.guardrails.outputs.result }}
+  plan-json:
+    description: Path of the plan JSON that was tested.
+    value: ${{ steps.guardrails.outputs.plan-json }}
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Terraform
+      if: inputs.plan-json == ''
+      uses: hashicorp/setup-terraform@v3
+      with:
+        terraform_version: ${{ inputs.terraform-version }}
+        # The wrapper decorates stdout, which corrupts `terraform show -json`.
+        terraform_wrapper: false
+
+    - name: Terraform plan
+      if: inputs.plan-json == ''
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      run: |
+        set -euo pipefail
+        terraform init -input=false -no-color
+        terraform plan -input=false -no-color -lock=false -out="$RUNNER_TEMP/tfplan.binary"
+        terraform show -json "$RUNNER_TEMP/tfplan.binary" > "$RUNNER_TEMP/tfplan.json"
+
+    - name: Install conftest
+      shell: bash
+      env:
+        VERSION: ${{ inputs.conftest-version }}
+      run: |
+        set -euo pipefail
+        case "$RUNNER_OS/$RUNNER_ARCH" in
+          Linux/X64)   asset="conftest_${VERSION}_Linux_x86_64.tar.gz" ;;
+          Linux/ARM64) asset="conftest_${VERSION}_Linux_arm64.tar.gz" ;;
+          *) echo "::error::unsupported runner $RUNNER_OS/$RUNNER_ARCH (Linux x64 and arm64 only)"; exit 1 ;;
+        esac
+        dir="$RUNNER_TEMP/conftest"
+        mkdir -p "$dir" && cd "$dir"
+        base="https://github.com/open-policy-agent/conftest/releases/download/v${VERSION}"
+        curl -fsSLO "$base/$asset"
+        curl -fsSL "$base/checksums.txt" | grep " ${asset}\$" | sha256sum --check --strict
+        tar -xzf "$asset" conftest
+        echo "$dir" >> "$GITHUB_PATH"
+
+    - name: Run guardrails
+      id: guardrails
+      shell: bash
+      env:
+        PLAN_JSON: ${{ inputs.plan-json }}
+        POLICY: ${{ inputs.policy }}
+        EXCEPTIONS: ${{ inputs.exceptions }}
+        FAIL_ON_WARN: ${{ inputs.fail-on-warn }}
+      run: |
+        set -uo pipefail
+        plan="${PLAN_JSON:-$RUNNER_TEMP/tfplan.json}"
+        results="$RUNNER_TEMP/guardrails.json"
+
+        args=(test "$plan" --policy "${POLICY:-$GITHUB_ACTION_PATH/policy}" --output json --no-color)
+        if [[ -n "$EXCEPTIONS" ]]; then args+=(--data "$EXCEPTIONS"); fi
+        if [[ "$FAIL_ON_WARN" == "true" ]]; then args+=(--fail-on-warn); fi
+
+        conftest "${args[@]}" > "$results"
+        status=$?
+        if ! jq -e 'type == "array"' "$results" > /dev/null 2>&1; then
+          cat "$results"
+          echo "::error::conftest did not produce results (exit $status)"
+          exit 1
+        fi
+
+        # Log in conftest's usual text form.
+        jq -r '.[] | ((.warnings // [])[] | "WARN - \(.msg)"), ((.failures // [])[] | "FAIL - \(.msg)")' "$results"
+
+        failures=$(jq '[.[] | .failures // [] | length] | add // 0' "$results")
+        warnings=$(jq '[.[] | .warnings // [] | length] | add // 0' "$results")
+        if (( status == 0 )); then result=pass; else result=fail; fi
+
+        {
+          echo "### terraform-guardrails: ${result}"
+          echo
+          echo "**${failures}** violation(s) and **${warnings}** warning(s) in \`${plan}\`."
+          if (( failures > 0 )); then
+            echo
+            echo "| Rule | Severity | Resource | Finding |"
+            echo "| --- | --- | --- | --- |"
+            # Messages look like "[ID/SEVERITY] address: text. Fix: ...".
+            jq -r '.[] | .failures // [] | .[].msg
+              | (capture("^\\[(?<id>[^/]+)/(?<sev>[^\\]]+)\\] (?<addr>[^ ]+): (?<text>.*)$") // {id: "", sev: "", addr: "", text: .})
+              | "| \(.id) | \(.sev) | `\(.addr)` | \(.text | gsub("\\|"; "\\|")) |"' "$results"
+          fi
+          if (( warnings > 0 )); then
+            echo
+            echo "**Warnings**"
+            echo
+            jq -r '.[] | .warnings // [] | .[] | "- \(.msg)"' "$results"
+          fi
+        } >> "$GITHUB_STEP_SUMMARY"
+
+        echo "result=$result" >> "$GITHUB_OUTPUT"
+        echo "plan-json=$plan" >> "$GITHUB_OUTPUT"
+        exit "$status"
