@@ -116,3 +116,56 @@ resource "aws_iam_role" "ci" {
   })
 }
 
+# ec2:Describe* has no resource-level permissions, so Resource "*" is the only
+# option. The IAM_002 finding is waived in examples/exceptions.json.
+resource "aws_iam_role_policy" "ci_describe" {
+  name = "describe-instances"
+  role = aws_iam_role.ci.id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect   = "Allow"
+      Action   = ["ec2:DescribeInstances"]
+      Resource = "*"
+    }]
+  })
+}
+
+# --- Network ------------------------------------------------------------------
+
+resource "aws_security_group" "bastion" {
+  name   = "bastion"
+  vpc_id = var.vpc_id
+
+  ingress {
+    description = "SSH from the corporate VPN range"
+    from_port   = 22
+    to_port     = 22
+    protocol    = "tcp"
+    cidr_blocks = ["10.0.0.0/8"]
+  }
+}
+
+resource "aws_security_group" "web" {
+  name   = "web"
+  vpc_id = var.vpc_id
+}
+
+# Public HTTPS is fine; only admin ports and "all traffic" are gated.
+resource "aws_vpc_security_group_ingress_rule" "web_https" {
+  security_group_id = aws_security_group.web.id
+  cidr_ipv6         = "::/0"
+  from_port         = 443
+  to_port           = 443
+  ip_protocol       = "tcp"
+}
+
+resource "aws_security_group_rule" "web_from_lb" {
+  type              = "ingress"
+  security_group_id = aws_security_group.web.id
+  from_port         = 8080
+  to_port           = 8080
+  protocol          = "tcp"
+  cidr_blocks       = ["10.20.0.0/16"]
+}
+
