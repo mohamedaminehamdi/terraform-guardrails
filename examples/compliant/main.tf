@@ -169,3 +169,40 @@ resource "aws_security_group_rule" "web_from_lb" {
   cidr_blocks       = ["10.20.0.0/16"]
 }
 
+# --- RDS ----------------------------------------------------------------------
+
+resource "aws_db_instance" "orders" {
+  identifier                  = "orders"
+  engine                      = "postgres"
+  engine_version              = "16.4"
+  instance_class              = "db.t4g.medium"
+  allocated_storage           = 20
+  username                    = "orders"
+  manage_master_user_password = true
+  storage_encrypted           = true
+  publicly_accessible         = false
+  deletion_protection         = true
+  skip_final_snapshot         = false
+  final_snapshot_identifier   = "orders-final"
+}
+
+# --- EBS / EKS ----------------------------------------------------------------
+
+resource "aws_ebs_volume" "data" {
+  availability_zone = "eu-west-1a"
+  size              = 50
+  encrypted         = true
+}
+
+resource "aws_iam_role" "eks" {
+  name = "eks-cluster"
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Action    = "sts:AssumeRole"
+      Principal = { Service = "eks.amazonaws.com" }
+    }]
+  })
+}
+
