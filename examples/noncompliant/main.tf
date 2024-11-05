@@ -29,3 +29,30 @@ provider "aws" {
   }
 }
 
+# TAG_001: an aliased provider without default_tags, a classic oversight.
+provider "aws" {
+  alias  = "us_east_1"
+  region = "us-east-1"
+
+  skip_credentials_validation = true
+  skip_requesting_account_id  = true
+  skip_metadata_api_check     = true
+}
+
+variable "vpc_id" {
+  type    = string
+  default = "vpc-0a1b2c3d4e5f60000"
+}
+
+variable "subnet_ids" {
+  type    = list(string)
+  default = ["subnet-0a1b2c3d4e5f60001", "subnet-0a1b2c3d4e5f60002"]
+}
+
+# --- S3 -----------------------------------------------------------------------
+
+# S3_003: no server-side encryption configuration.
+resource "aws_s3_bucket" "assets" {
+  bucket = "guardrails-example-assets"
+}
+
