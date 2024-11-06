@@ -56,3 +56,34 @@ resource "aws_s3_bucket" "assets" {
   bucket = "guardrails-example-assets"
 }
 
+# S3_001: public ACL.
+resource "aws_s3_bucket_acl" "assets" {
+  bucket = aws_s3_bucket.assets.id
+  acl    = "public-read"
+}
+
+# S3_002: public access block with two flags switched off.
+resource "aws_s3_bucket_public_access_block" "assets" {
+  bucket = aws_s3_bucket.assets.id
+
+  block_public_acls       = false
+  block_public_policy     = true
+  ignore_public_acls      = false
+  restrict_public_buckets = true
+}
+
+# S3_002: no public access block at all.
+resource "aws_s3_bucket" "exports" {
+  bucket = "guardrails-example-exports"
+}
+
+resource "aws_s3_bucket_server_side_encryption_configuration" "exports" {
+  bucket = aws_s3_bucket.exports.id
+
+  rule {
+    apply_server_side_encryption_by_default {
+      sse_algorithm = "AES256"
+    }
+  }
+}
+
