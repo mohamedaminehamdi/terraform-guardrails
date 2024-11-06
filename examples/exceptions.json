@@ -1,0 +1,16 @@
+{
+  "exceptions": [
+    {
+      "rule": "IAM_002",
+      "address": "aws_iam_role_policy.ci_describe",
+      "reason": "ec2:DescribeInstances has no resource-level permissions; Resource must be \"*\".",
+      "expires": "2030-12-31"
+    },
+    {
+      "rule": "IAM_002",
+      "address": "aws_iam_role_policy.ci_deploy",
+      "reason": "Temporary while the ECS service ARNs move into Terraform outputs.",
+      "expires": "2024-09-30"
+    }
+  ]
+}
