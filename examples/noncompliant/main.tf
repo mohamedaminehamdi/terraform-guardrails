@@ -87,3 +87,31 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "exports" {
   }
 }
 
+# --- IAM ----------------------------------------------------------------------
+
+# IAM_001, IAM_002, IAM_003: an admin policy handed to a deploy pipeline.
+resource "aws_iam_policy" "deployer" {
+  name = "deployer"
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Sid      = "Everything"
+      Effect   = "Allow"
+      Action   = "*"
+      Resource = "*"
+    }]
+  })
+}
+
+resource "aws_iam_role" "ci" {
+  name = "ci"
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Action    = "sts:AssumeRoleWithWebIdentity"
+      Principal = { Federated = "arn:aws:iam::123456789012:oidc-provider/token.actions.githubusercontent.com" }
+    }]
+  })
+}
+
