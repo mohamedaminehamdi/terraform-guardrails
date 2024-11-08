@@ -115,3 +115,33 @@ resource "aws_iam_role" "ci" {
   })
 }
 
+# IAM_003: PassRole on any role lets CI escalate to any role in the account.
+# The IAM_002 waiver for this policy in examples/exceptions.json has expired.
+resource "aws_iam_role_policy" "ci_deploy" {
+  name = "deploy"
+  role = aws_iam_role.ci.id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect   = "Allow"
+      Action   = ["ecs:UpdateService", "iam:PassRole"]
+      Resource = "*"
+    }]
+  })
+}
+
+# --- Network ------------------------------------------------------------------
+
+# NET_001: SSH from anywhere.
+resource "aws_security_group" "bastion" {
+  name   = "bastion"
+  vpc_id = var.vpc_id
+
+  ingress {
+    from_port   = 22
+    to_port     = 22
+    protocol    = "tcp"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+}
+
