@@ -145,3 +145,27 @@ resource "aws_security_group" "bastion" {
   }
 }
 
+resource "aws_security_group" "web" {
+  name   = "web"
+  vpc_id = var.vpc_id
+}
+
+# NET_001: RDP from anywhere over IPv6.
+resource "aws_vpc_security_group_ingress_rule" "web_rdp" {
+  security_group_id = aws_security_group.web.id
+  cidr_ipv6         = "::/0"
+  from_port         = 3389
+  to_port           = 3389
+  ip_protocol       = "tcp"
+}
+
+# NET_002: every port and protocol from anywhere.
+resource "aws_security_group_rule" "web_all" {
+  type              = "ingress"
+  security_group_id = aws_security_group.web.id
+  from_port         = 0
+  to_port           = 0
+  protocol          = "-1"
+  cidr_blocks       = ["0.0.0.0/0"]
+}
+
