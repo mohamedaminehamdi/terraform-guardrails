@@ -87,3 +87,143 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "exports" {
   }
 }
 
+# --- IAM ----------------------------------------------------------------------
+
+# IAM_001, IAM_002, IAM_003: an admin policy handed to a deploy pipeline.
+resource "aws_iam_policy" "deployer" {
+  name = "deployer"
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Sid      = "Everything"
+      Effect   = "Allow"
+      Action   = "*"
+      Resource = "*"
+    }]
+  })
+}
+
+resource "aws_iam_role" "ci" {
+  name = "ci"
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Action    = "sts:AssumeRoleWithWebIdentity"
+      Principal = { Federated = "arn:aws:iam::123456789012:oidc-provider/token.actions.githubusercontent.com" }
+    }]
+  })
+}
+
+# IAM_003: PassRole on any role lets CI escalate to any role in the account.
+# The IAM_002 waiver for this policy in examples/exceptions.json has expired.
+resource "aws_iam_role_policy" "ci_deploy" {
+  name = "deploy"
+  role = aws_iam_role.ci.id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect   = "Allow"
+      Action   = ["ecs:UpdateService", "iam:PassRole"]
+      Resource = "*"
+    }]
+  })
+}
+
+# --- Network ------------------------------------------------------------------
+
+# NET_001: SSH from anywhere.
+resource "aws_security_group" "bastion" {
+  name   = "bastion"
+  vpc_id = var.vpc_id
+
+  ingress {
+    from_port   = 22
+    to_port     = 22
+    protocol    = "tcp"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+}
+
+resource "aws_security_group" "web" {
+  name   = "web"
+  vpc_id = var.vpc_id
+}
+
+# NET_001: RDP from anywhere over IPv6.
+resource "aws_vpc_security_group_ingress_rule" "web_rdp" {
+  security_group_id = aws_security_group.web.id
+  cidr_ipv6         = "::/0"
+  from_port         = 3389
+  to_port           = 3389
+  ip_protocol       = "tcp"
+}
+
+# NET_002: every port and protocol from anywhere.
+resource "aws_security_group_rule" "web_all" {
+  type              = "ingress"
+  security_group_id = aws_security_group.web.id
+  from_port         = 0
+  to_port           = 0
+  protocol          = "-1"
+  cidr_blocks       = ["0.0.0.0/0"]
+}
+
+# --- RDS ----------------------------------------------------------------------
+
+# RDS_001, RDS_002, RDS_003 (Environment=prod comes from default_tags).
+resource "aws_db_instance" "orders" {
+  identifier                  = "orders"
+  engine                      = "postgres"
+  engine_version              = "16.4"
+  instance_class              = "db.t4g.medium"
+  allocated_storage           = 20
+  username                    = "orders"
+  manage_master_user_password = true
+  storage_encrypted           = false
+  publicly_accessible         = true
+  skip_final_snapshot         = true
+}
+
+# --- EBS / EKS ----------------------------------------------------------------
+
+# EBS_001
+resource "aws_ebs_volume" "data" {
+  availability_zone = "eu-west-1a"
+  size              = 50
+  encrypted         = false
+}
+
+resource "aws_iam_role" "eks" {
+  name = "eks-cluster"
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Action    = "sts:AssumeRole"
+      Principal = { Service = "eks.amazonaws.com" }
+    }]
+  })
+}
+
+# EKS_001: public endpoint, public_access_cidrs left at the 0.0.0.0/0 default.
+resource "aws_eks_cluster" "main" {
+  name     = "main"
+  role_arn = aws_iam_role.eks.arn
+
+  vpc_config {
+    subnet_ids             = var.subnet_ids
+    endpoint_public_access = true
+  }
+}
+
+# --- Tagging ------------------------------------------------------------------
+
+# TAG_001: only Owner, via the untagged provider alias.
+resource "aws_sns_topic" "alerts" {
+  provider = aws.us_east_1
+  name     = "billing-alerts"
+  tags = {
+    Owner = "platform-team@example.com"
+  }
+}
