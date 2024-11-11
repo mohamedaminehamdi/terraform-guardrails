@@ -206,3 +206,24 @@ resource "aws_iam_role" "eks" {
   })
 }
 
+# EKS_001: public endpoint, public_access_cidrs left at the 0.0.0.0/0 default.
+resource "aws_eks_cluster" "main" {
+  name     = "main"
+  role_arn = aws_iam_role.eks.arn
+
+  vpc_config {
+    subnet_ids             = var.subnet_ids
+    endpoint_public_access = true
+  }
+}
+
+# --- Tagging ------------------------------------------------------------------
+
+# TAG_001: only Owner, via the untagged provider alias.
+resource "aws_sns_topic" "alerts" {
+  provider = aws.us_east_1
+  name     = "billing-alerts"
+  tags = {
+    Owner = "platform-team@example.com"
+  }
+}
