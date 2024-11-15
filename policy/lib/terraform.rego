@@ -38,3 +38,21 @@ references(rc, attr) := {ref |
 	ref := concat("", [cfg.prefix, r])
 }
 
+# True when attribute `attr` of rc points at the resource block of target.
+# Plan values for new resources are mostly unknown, so this has to go through
+# configuration references rather than comparing IDs.
+refers_to(rc, attr, target) if {
+	addr := config_address(target)
+	some ref in references(rc, attr)
+	ref_matches(ref, addr)
+}
+
+ref_matches(ref, addr) if ref == addr
+
+ref_matches(ref, addr) if startswith(ref, concat("", [addr, "."]))
+
+ref_matches(ref, addr) if startswith(ref, concat("", [addr, "["]))
+
+# A resource is taggable when the provider computes tags_all for it.
+taggable(rc) if "tags_all" in object.keys(rc.change.after)
+
