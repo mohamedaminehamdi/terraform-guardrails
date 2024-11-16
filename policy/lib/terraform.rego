@@ -56,3 +56,21 @@ ref_matches(ref, addr) if startswith(ref, concat("", [addr, "["]))
 # A resource is taggable when the provider computes tags_all for it.
 taggable(rc) if "tags_all" in object.keys(rc.change.after)
 
+taggable(rc) if rc.change.after_unknown.tags_all
+
+# Effective tags (provider default_tags merged with resource tags). tags_all is
+# known at plan time unless a tag value is itself unknown.
+# ponytail: when tags_all is unknown we fall back to resource tags, which
+# misses default_tags; parse provider_config if that ever bites.
+tags(rc) := rc.change.after.tags_all if {
+	is_object(rc.change.after.tags_all)
+} else := rc.change.after.tags if {
+	is_object(rc.change.after.tags)
+} else := {}
+
+is_prod(rc) if lower(object.get(tags(rc), "Environment", "")) in {"prod", "production"}
+
+# Wrap a scalar in an array; IAM and friends accept both forms.
+as_array(x) := x if is_array(x)
+
+else := [x]
