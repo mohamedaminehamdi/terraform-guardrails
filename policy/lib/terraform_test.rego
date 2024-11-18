@@ -17,3 +17,19 @@ test_config_address_strips_instance_keys if {
 	tf.config_address(rc) == "module.logs.module.store.aws_s3_bucket.this"
 }
 
+in_module(rc) := object.union(rc, {"module_address": "module.logs", "address": concat("", ["module.logs.", rc.address])})
+
+# References inside a module are module-relative; refers_to must resolve them.
+test_refers_to_resolves_module_references if {
+	bucket := in_module(mock.resource("aws_s3_bucket", "this", {}))
+	root_bucket := mock.resource("aws_s3_bucket", "this", {})
+	pab := in_module(mock.resource("aws_s3_bucket_public_access_block", "this", {}))
+	config := {"root_module": {"module_calls": {"logs": {"module": {"resources": [{
+		"address": "aws_s3_bucket_public_access_block.this",
+		"expressions": {"bucket": {"references": ["aws_s3_bucket.this.id", "aws_s3_bucket.this"]}},
+	}]}}}}}
+
+	tf.refers_to(pab, "bucket", bucket) with input.configuration as config
+	not tf.refers_to(pab, "bucket", root_bucket) with input.configuration as config
+}
+
