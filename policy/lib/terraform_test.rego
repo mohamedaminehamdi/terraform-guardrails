@@ -33,3 +33,20 @@ test_refers_to_resolves_module_references if {
 	not tf.refers_to(pab, "bucket", root_bucket) with input.configuration as config
 }
 
+test_ref_matches_needs_a_boundary if {
+	tf.ref_matches("aws_s3_bucket.logs[0].id", "aws_s3_bucket.logs")
+	not tf.ref_matches("aws_s3_bucket.logs_archive.id", "aws_s3_bucket.logs")
+}
+
+test_tags_prefers_tags_all if {
+	rc := mock.resource("aws_sns_topic", "t", {"tags": {"Owner": "a"}, "tags_all": {"Owner": "a", "Environment": "prod"}})
+	tf.tags(rc) == {"Owner": "a", "Environment": "prod"}
+	tf.is_prod(rc)
+}
+
+test_tags_falls_back_when_tags_all_unknown if {
+	rc := object.union(mock.resource("aws_sns_topic", "t", {"tags": {"Environment": "dev"}}), {"change": {"after_unknown": {"tags_all": true}}})
+	tf.taggable(rc)
+	tf.tags(rc) == {"Environment": "dev"}
+	not tf.is_prod(rc)
+}
