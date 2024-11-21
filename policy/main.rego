@@ -31,3 +31,16 @@ warn contains msg if {
 	msg := sprintf("exception for %s on %s expired on %s and no longer applies; fix the finding or renew the exception", [e.rule, e.address, e.expires])
 }
 
+warn contains msg if {
+	some e in exceptions
+	not valid(e)
+	msg := sprintf("ignoring malformed exception %v; each needs rule, address, a non-empty reason and expires (YYYY-MM-DD)", [e])
+}
+
+# --- Exceptions ---------------------------------------------------------------
+# Loaded with `conftest --data exceptions.json`, shaped as
+#   {"exceptions": [{"rule": "IAM_002", "address": "aws_iam_role_policy.ci",
+#                    "reason": "...", "expires": "2025-06-30"}]}
+
+default exceptions := []
+
