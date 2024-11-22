@@ -44,3 +44,26 @@ warn contains msg if {
 
 default exceptions := []
 
+exceptions := data.exceptions
+
+waived(f) if {
+	some e in exceptions
+	active(e)
+	e.rule == f.id
+	e.address == f.address
+}
+
+valid(e) if {
+	is_string(e.rule)
+	is_string(e.address)
+	trim_space(e.reason) != ""
+	expires_ns(e)
+}
+
+# An exception is good through the end of its expiry day (UTC).
+active(e) if {
+	valid(e)
+	time.now_ns() < expires_ns(e)
+}
+
+expires_ns(e) := time.add_date(time.parse_ns("2006-01-02", e.expires), 0, 0, 1)
