@@ -54,3 +54,22 @@ test_expired_exception_does_not_waive_and_warns if {
 	contains(w, "expired on 2025-01-14")
 }
 
+test_expired_exception_for_absent_resource_is_quiet if {
+	count(main.warn) == 0 with input as plan
+		with data.exceptions as [exception({"address": "aws_ebs_volume.gone", "expires": "2024-01-01"})]
+		with time.now_ns as mid_january
+}
+
+test_malformed_exception_warns_and_waives_nothing if {
+	bad := [
+		exception({"reason": ""}),
+		exception({"expires": "next month"}),
+		object.remove(exception({}), ["rule"]),
+	]
+	main.deny == {msg} with input as plan
+		with data.exceptions as bad
+		with time.now_ns as mid_january
+	count(main.warn) == 3 with input as plan
+		with data.exceptions as bad
+		with time.now_ns as mid_january
+}
