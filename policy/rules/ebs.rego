@@ -21,3 +21,17 @@ findings contains {
 	not rc.change.after.encrypted == true
 }
 
+findings contains {
+	"id": "EBS_001",
+	"severity": "HIGH",
+	"address": rc.address,
+	"msg": sprintf("%s is not encrypted", [device]),
+	"fix": fix,
+} if {
+	some rc in tf.resources("aws_instance")
+	some block in ["root_block_device", "ebs_block_device"]
+	some d in rc.change.after[block]
+	not d.encrypted == true
+	device := object.get(d, "device_name", block)
+}
+
