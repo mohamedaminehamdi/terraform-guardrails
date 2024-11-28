@@ -35,3 +35,16 @@ findings contains {
 	device := object.get(d, "device_name", block)
 }
 
+# Launch templates take encrypted as a string: "true", "false" or "" (unset).
+findings contains {
+	"id": "EBS_001",
+	"severity": "HIGH",
+	"address": rc.address,
+	"msg": sprintf("block device %s is not encrypted", [m.device_name]),
+	"fix": `set ebs { encrypted = "true" } in block_device_mappings`,
+} if {
+	some rc in tf.resources("aws_launch_template")
+	some m in rc.change.after.block_device_mappings
+	some ebs in m.ebs
+	not ebs.encrypted == "true"
+}
