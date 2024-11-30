@@ -26,3 +26,19 @@ test_unencrypted_instance_device_fails if {
 	f.msg == "/dev/sdf is not encrypted"
 }
 
+# Root device left to the AMI default is unknown at plan time and skipped.
+test_instance_without_block_devices_passes if {
+	i := mock.resource("aws_instance", "i", {"ami": "ami-0123456789abcdef0"})
+	count(ebs.findings) == 0 with input as mock.plan([i])
+}
+
+template(encrypted) := mock.resource("aws_launch_template", "nodes", {"block_device_mappings": [{
+	"device_name": "/dev/xvda",
+	"ebs": [{"encrypted": encrypted, "volume_size": 50}],
+}]})
+
+# Launch templates spell encrypted as a string; "" means unset.
+test_launch_template_encryption if {
+	count(ebs.findings) == 0 with input as mock.plan([template("true")])
+	mock.fired(ebs.findings, "EBS_001", "aws_launch_template.nodes") with input as mock.plan([template("")])
+}
