@@ -20,3 +20,7 @@ findings contains {
 	not restricted(vpc)
 }
 
+restricted(vpc) if {
+	count(vpc.public_access_cidrs) > 0
+	not "0.0.0.0/0" in vpc.public_access_cidrs
+}
