@@ -25,3 +25,48 @@ allow_statements contains {"address": d.address, "statement": s} if {
 	s.Effect == "Allow"
 }
 
+findings contains {
+	"id": "IAM_001",
+	"severity": "CRITICAL",
+	"address": a.address,
+	"msg": sprintf(`%s allows Action "*"`, [label(a.statement)]),
+	"fix": "list only the actions the workload calls",
+} if {
+	some a in allow_statements
+	"*" in tf.as_array(a.statement.Action)
+}
+
+findings contains {
+	"id": "IAM_002",
+	"severity": "MEDIUM",
+	"address": a.address,
+	"msg": sprintf(`%s allows Resource "*"`, [label(a.statement)]),
+	"fix": "scope Resource to specific ARNs, or add an exception if the actions have no resource-level permissions",
+} if {
+	some a in allow_statements
+	"*" in tf.as_array(a.statement.Resource)
+}
+
+findings contains {
+	"id": "IAM_003",
+	"severity": "CRITICAL",
+	"address": a.address,
+	"msg": sprintf(`%s allows iam:PassRole on Resource "*"`, [label(a.statement)]),
+	"fix": "restrict iam:PassRole to the role ARNs the workload hands to services (and add an iam:PassedToService condition)",
+} if {
+	some a in allow_statements
+	passes_role(a.statement)
+	"*" in tf.as_array(a.statement.Resource)
+}
+
+# Matches "iam:PassRole" itself and wildcards that cover it ("iam:*", "iam:Pass*", "*").
+# IAM action names are case-insensitive.
+passes_role(s) if {
+	some action in tf.as_array(s.Action)
+	glob.match(lower(action), [], "iam:passrole")
+}
+
+label(s) := sprintf("statement %q", [s.Sid]) if {
+	is_string(s.Sid)
+	s.Sid != ""
+} else := "a statement"
