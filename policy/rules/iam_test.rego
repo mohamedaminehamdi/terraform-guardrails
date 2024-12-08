@@ -22,3 +22,20 @@ test_wildcard_action_fails if {
 	ids(iam.findings) == {"IAM_001"} with input as mock.plan([p])
 }
 
+test_wildcard_resource_fails if {
+	p := policy("aws_iam_role_policy", [{"Effect": "Allow", "Action": ["ec2:DescribeInstances"], "Resource": ["*"]}])
+	ids(iam.findings) == {"IAM_002"} with input as mock.plan([p])
+}
+
+test_passrole_on_any_role_fails if {
+	p := policy("aws_iam_user_policy", [{"Effect": "Allow", "Action": ["ecs:RunTask", "iam:PassRole"], "Resource": "*"}])
+	mock.fired(iam.findings, "IAM_003", "aws_iam_user_policy.p") with input as mock.plan([p])
+}
+
+test_passrole_via_action_wildcard_fails if {
+	every action in ["IAM:*", "iam:Pass*", "iam:PassRol?"] {
+		p := policy("aws_iam_group_policy", [{"Effect": "Allow", "Action": action, "Resource": "*"}])
+		mock.fired(iam.findings, "IAM_003", "aws_iam_group_policy.p") with input as mock.plan([p])
+	}
+}
+
