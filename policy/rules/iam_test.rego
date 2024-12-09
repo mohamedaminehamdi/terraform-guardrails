@@ -39,3 +39,23 @@ test_passrole_via_action_wildcard_fails if {
 	}
 }
 
+test_other_iam_actions_are_not_passrole if {
+	p := policy("aws_iam_policy", [{"Effect": "Allow", "Action": "iam:GetRole", "Resource": "*"}])
+	not mock.fired(iam.findings, "IAM_003", "aws_iam_policy.p") with input as mock.plan([p])
+}
+
+test_role_inline_policy_fails if {
+	statement := {"Statement": {"Effect": "Allow", "Action": "*", "Resource": "*"}}
+	role := mock.resource("aws_iam_role", "app", {"inline_policy": [{"name": "admin", "policy": json.marshal(statement)}]})
+	mock.fired(iam.findings, "IAM_001", "aws_iam_role.app") with input as mock.plan([role])
+}
+
+test_deny_statements_are_ignored if {
+	p := policy("aws_iam_policy", [{"Effect": "Deny", "Action": "*", "Resource": "*"}])
+	count(iam.findings) == 0 with input as mock.plan([p])
+}
+
+test_unknown_policy_is_skipped if {
+	p := mock.resource("aws_iam_policy", "p", {})
+	count(iam.findings) == 0 with input as mock.plan([p])
+}
