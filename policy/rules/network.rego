@@ -19,3 +19,21 @@ ingress contains {"address": rc.address, "rule": rc.change.after} if {
 	rc.change.after.type == "ingress"
 }
 
+ingress contains {"address": rc.address, "rule": rc.change.after} if {
+	some rc in tf.resources("aws_vpc_security_group_ingress_rule")
+}
+
+findings contains {
+	"id": "NET_001",
+	"severity": "HIGH",
+	"address": i.address,
+	"msg": sprintf("ingress from %s allows port %d (%s)", [source, port, name]),
+	"fix": "restrict the source CIDR to a VPN or bastion range, or use SSM Session Manager instead of opening the port",
+} if {
+	some i in ingress
+	some source in world_sources(i.rule)
+	not all_traffic(i.rule)
+	some port, name in admin_ports
+	tcp_port_open(i.rule, port)
+}
+
