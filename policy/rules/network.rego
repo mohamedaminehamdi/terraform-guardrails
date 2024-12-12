@@ -37,3 +37,25 @@ findings contains {
 	tcp_port_open(i.rule, port)
 }
 
+findings contains {
+	"id": "NET_002",
+	"severity": "CRITICAL",
+	"address": i.address,
+	"msg": sprintf("ingress from %s allows all ports", [source]),
+	"fix": "allow only the specific ports and source ranges the service needs",
+} if {
+	some i in ingress
+	some source in world_sources(i.rule)
+	all_traffic(i.rule)
+}
+
+world := {"0.0.0.0/0", "::/0"}
+
+# aws_security_group / aws_security_group_rule use list attributes,
+# aws_vpc_security_group_ingress_rule uses one CIDR per rule.
+world_sources(r) := {c |
+	some attr in ["cidr_blocks", "ipv6_cidr_blocks", "cidr_ipv4", "cidr_ipv6"]
+	some c in tf.as_array(object.get(r, attr, []))
+	c in world
+}
+
