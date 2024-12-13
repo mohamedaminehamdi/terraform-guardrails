@@ -59,3 +59,18 @@ world_sources(r) := {c |
 	c in world
 }
 
+protocol(r) := lower(object.get(r, "protocol", object.get(r, "ip_protocol", "")))
+
+all_traffic(r) if protocol(r) in {"-1", "all"}
+
+all_traffic(r) if {
+	protocol(r) in {"tcp", "6", "udp", "17"}
+	r.from_port <= 0
+	r.to_port >= 65535
+}
+
+tcp_port_open(r, port) if {
+	protocol(r) in {"tcp", "6"}
+	r.from_port <= port
+	port <= r.to_port
+}
