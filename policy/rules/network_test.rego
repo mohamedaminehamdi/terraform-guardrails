@@ -38,3 +38,17 @@ test_vpc_ingress_rule_ssh_fails if {
 	mock.fired(network.findings, "NET_001", "aws_vpc_security_group_ingress_rule.r") with input as mock.plan([r])
 }
 
+test_all_traffic_fails if {
+	r := vpc_rule({"from_port": null, "to_port": null, "ip_protocol": "-1", "cidr_ipv6": "::/0"})
+	ids(network.findings) == {"NET_002"} with input as mock.plan([r])
+}
+
+test_full_tcp_range_fails if {
+	r := rule({"from_port": 0, "to_port": 65535, "protocol": "tcp", "cidr_blocks": ["0.0.0.0/0"]})
+	ids(network.findings) == {"NET_002"} with input as mock.plan([r])
+}
+
+test_egress_is_ignored if {
+	r := rule({"type": "egress", "from_port": 0, "to_port": 0, "protocol": "-1", "cidr_blocks": ["0.0.0.0/0"]})
+	count(network.findings) == 0 with input as mock.plan([r])
+}
