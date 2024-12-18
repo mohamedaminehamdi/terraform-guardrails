@@ -31,3 +31,15 @@ findings contains {
 	rc.change.after.publicly_accessible == true
 }
 
+findings contains {
+	"id": "RDS_003",
+	"severity": "MEDIUM",
+	"address": rc.address,
+	"msg": "production database has deletion protection disabled",
+	"fix": "set deletion_protection = true",
+} if {
+	some type in {"aws_db_instance", "aws_rds_cluster"}
+	some rc in tf.resources(type)
+	tf.is_prod(rc)
+	not rc.change.after.deletion_protection == true
+}
