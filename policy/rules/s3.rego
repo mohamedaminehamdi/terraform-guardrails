@@ -27,3 +27,18 @@ findings contains {
 	rc.change.after.acl in public_canned_acls
 }
 
+# S3_001: explicit grant to AllUsers / AuthenticatedUsers.
+findings contains {
+	"id": "S3_001",
+	"severity": "HIGH",
+	"address": rc.address,
+	"msg": sprintf("ACL grants %s to %s", [grant.permission, grantee.uri]),
+	"fix": "remove the grant from access_control_policy",
+} if {
+	some rc in tf.resources("aws_s3_bucket_acl")
+	some policy in rc.change.after.access_control_policy
+	some grant in policy.grant
+	some grantee in grant.grantee
+	grantee.uri in public_grantees
+}
+
