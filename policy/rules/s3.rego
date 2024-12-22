@@ -42,3 +42,28 @@ findings contains {
 	grantee.uri in public_grantees
 }
 
+# S3_002: a public access block that leaves any of the four flags off.
+findings contains {
+	"id": "S3_002",
+	"severity": "HIGH",
+	"address": rc.address,
+	"msg": sprintf("public access block does not enable %s", [concat(", ", off)]),
+	"fix": "set all four of block_public_acls, block_public_policy, ignore_public_acls and restrict_public_buckets to true",
+} if {
+	some rc in tf.resources("aws_s3_bucket_public_access_block")
+	off := [flag | some flag in pab_flags; not rc.change.after[flag] == true]
+	count(off) > 0
+}
+
+# S3_002: a bucket with no public access block at all.
+findings contains {
+	"id": "S3_002",
+	"severity": "HIGH",
+	"address": bucket.address,
+	"msg": "bucket has no aws_s3_bucket_public_access_block",
+	"fix": "add an aws_s3_bucket_public_access_block for this bucket with all four flags set to true",
+} if {
+	some bucket in tf.resources("aws_s3_bucket")
+	not attached(bucket, "aws_s3_bucket_public_access_block")
+}
+
