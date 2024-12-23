@@ -67,3 +67,16 @@ findings contains {
 	not attached(bucket, "aws_s3_bucket_public_access_block")
 }
 
+# S3_003: no default server-side encryption declared.
+findings contains {
+	"id": "S3_003",
+	"severity": "MEDIUM",
+	"address": bucket.address,
+	"msg": "bucket has no server-side encryption configuration",
+	"fix": `add an aws_s3_bucket_server_side_encryption_configuration with sse_algorithm "aws:kms" (or "AES256")`,
+} if {
+	some bucket in tf.resources("aws_s3_bucket")
+	not attached(bucket, "aws_s3_bucket_server_side_encryption_configuration")
+	not inline_sse(bucket)
+}
+
