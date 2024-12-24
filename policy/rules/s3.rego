@@ -80,3 +80,22 @@ findings contains {
 	not inline_sse(bucket)
 }
 
+# A companion resource of `type` points at bucket, by reference or by literal name.
+attached(bucket, type) if {
+	some rc in tf.resources(type)
+	tf.refers_to(rc, "bucket", bucket)
+}
+
+attached(bucket, type) if {
+	some rc in tf.resources(type)
+	is_string(bucket.change.after.bucket)
+	rc.change.after.bucket == bucket.change.after.bucket
+}
+
+# Deprecated inline block on aws_s3_bucket (AWS provider < 4 style).
+inline_sse(bucket) if {
+	some cfg in bucket.change.after.server_side_encryption_configuration
+	some rule in cfg.rule
+	some by_default in rule.apply_server_side_encryption_by_default
+	by_default.sse_algorithm != ""
+}
