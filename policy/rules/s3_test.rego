@@ -43,3 +43,28 @@ test_public_grant_fails if {
 
 # --- S3_002 -------------------------------------------------------------------
 
+test_partial_public_access_block_fails if {
+	partial := mock.resource("aws_s3_bucket_public_access_block", "logs", object.union(pab.change.after, {"restrict_public_buckets": false}))
+	findings := s3.findings with input as mock.plan([bucket, partial, sse])
+	some f in findings
+	f.id == "S3_002"
+	f.address == "aws_s3_bucket_public_access_block.logs"
+	contains(f.msg, "restrict_public_buckets")
+}
+
+test_missing_public_access_block_fails if {
+	mock.fired(s3.findings, "S3_002", "aws_s3_bucket.logs") with input as mock.plan([bucket, sse])
+}
+
+# New buckets have unknown names and IDs; the link comes from configuration.
+test_public_access_block_linked_by_reference if {
+	unnamed := mock.resource("aws_s3_bucket", "logs", {})
+	block := mock.resource("aws_s3_bucket_public_access_block", "logs", all_on)
+	config := {"root_module": {"resources": [{
+		"address": "aws_s3_bucket_public_access_block.logs",
+		"expressions": {"bucket": {"references": ["aws_s3_bucket.logs.id", "aws_s3_bucket.logs"]}},
+	}]}}
+	findings := s3.findings with input as object.union(mock.plan([unnamed, block]), {"configuration": config})
+	not mock.fired(findings, "S3_002", "aws_s3_bucket.logs")
+}
+
