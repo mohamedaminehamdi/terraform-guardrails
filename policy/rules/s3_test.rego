@@ -68,3 +68,21 @@ test_public_access_block_linked_by_reference if {
 	not mock.fired(findings, "S3_002", "aws_s3_bucket.logs")
 }
 
+test_block_for_another_bucket_does_not_count if {
+	other := mock.resource("aws_s3_bucket", "logs_archive", {"bucket": "example-logs-archive"})
+	mock.fired(s3.findings, "S3_002", "aws_s3_bucket.logs_archive") with input as mock.plan([bucket, pab, other])
+}
+
+# --- S3_003 -------------------------------------------------------------------
+
+test_missing_encryption_fails if {
+	mock.fired(s3.findings, "S3_003", "aws_s3_bucket.logs") with input as mock.plan([bucket, pab])
+}
+
+test_inline_encryption_passes if {
+	inline := mock.resource("aws_s3_bucket", "logs", {
+		"bucket": "example-logs",
+		"server_side_encryption_configuration": [{"rule": [{"apply_server_side_encryption_by_default": [{"sse_algorithm": "AES256"}]}]}],
+	})
+	count(s3.findings) == 0 with input as mock.plan([inline, pab])
+}
