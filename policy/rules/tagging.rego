@@ -23,3 +23,4 @@ findings contains {
 	count(missing) > 0
 }
 
+present(tags, key) if trim_space(tags[key]) != ""
